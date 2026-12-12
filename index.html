@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DEAD ZONE: PUMP-ACTION – by Michael Willert</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Grundlegendes Reset & Touch-Optimierung für Smartphones */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #06070a;
+            font-family: 'Rajdhani', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #f1f2f6;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Oberes HUD: Gesundheit, Welle/Punkte/Kills, Ton & Pause */
+        .hud-top {
+            position: absolute;
+            top: 12px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+            gap: 8px;
+        }
+
+        .hud-panel {
+            background: rgba(12, 14, 20, 0.9);
+            border: 2px solid #3d4454;
+            border-radius: 14px;
+            padding: 7px 12px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(4px);
+        }
+
+        .hp-wrapper {
+            min-width: 132px;
+        }
+
+        .hud-label {
+            font-size: 0.72rem;
+            letter-spacing: 1px;
+            color: #a4b0be;
+            text-transform: uppercase;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hp-bar-bg {
+            width: 100%;
+            height: 11px;
+            background: #2f3542;
+            border-radius: 999px;
+            margin-top: 4px;
+            overflow: hidden;
+            border: 1px solid #57606f;
+        }
+
+        .hp-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ff4757, #2ed573);
+            transition: width 0.2s ease, background 0.3s ease;
+        }
+
+        .wave-score-box {
+            text-align: center;
+        }
+
+        .wave-title {
+            font-family: 'Black Ops One', sans-serif;
+            font-size: 1.1rem;
+            color: #ff4757;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 6px rgba(255, 71, 87, 0.45);
+        }
+
+        .wave-title.frenzy {
+            color: #ff2e43;
+            animation: frenzyPulse 0.7s infinite alternate;
+        }
+
+        @keyframes frenzyPulse {
+            from { text-shadow: 0 0 6px #ff2e43; }
+            to { text-shadow: 0 0 18px #ff0022, 0 0 28px #ff6b00; }
+        }
+
+        .score-text {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #ffa502;
+        }
+
+        .hud-actions {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .icon-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            border: 2px solid #57606f;
+            background: rgba(20, 24, 34, 0.92);
+            color: #ffffff;
+            font-size: 1.2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+            transition: transform 0.1s ease, border-color 0.2s ease;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        .icon-btn.muted {
+            border-color: #ff4757;
+            color: #ff6b81;
+        }
+
+        /* Unteres HUD: Schrotpatronen & Daumen-Buttons */
+        .hud-bottom {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .ammo-box {
+            background: rgba(12, 14, 20, 0.92);
+            border: 2px solid #3d4454;
+            border-radius: 14px;
+            padding: 8px 12px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8);
+        }
+
+        .shells-row {
+            display: flex;
+            gap: 4px;
+            margin-top: 5px;
+        }
+
+        .shell-icon {
+            width: 10px;
+            height: 24px;
+            border-radius: 3px 3px 2px 2px;
+            background: linear-gradient(180deg, #ff4757 0%, #c0392b 72%, #f1c40f 73%, #d4ac0d 100%);
+            border: 1px solid #1e272e;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+
+        .shell-icon.spent {
+            opacity: 0.2;
+            transform: translateY(4px) scaleY(0.85);
+            background: #57606f;
+        }
+
+        .combat-controls {
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .action-btn {
+            border: 3px solid rgba(255, 255, 255, 0.25);
+            border-radius: 18px;
+            font-family: 'Black Ops One', sans-serif;
+            letter-spacing: 0.8px;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.7), 0 10px 20px rgba(0, 0, 0, 0.7);
+            transition: transform 0.08s ease;
+        }
+
+        .action-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.7);
+        }
+
+        .btn-reload {
+            padding: 12px 14px;
+            background: linear-gradient(180deg, #ffa502 0%, #e67e22 100%);
+            font-size: 0.85rem;
+            min-width: 94px;
+        }
+
+        .btn-reload.pulse-alert {
+            animation: reloadPulse 0.65s infinite alternate;
+            border-color: #ffffff;
+        }
+
+        @keyframes reloadPulse {
+            0% { transform: scale(1); box-shadow: 0 0 8px #ffa502; }
+            100% { transform: scale(1.07); box-shadow: 0 0 24px #ff4757; }
+        }
+
+        .btn-fire {
+            padding: 14px 20px;
+            background: linear-gradient(180deg, #ff4757 0%, #991b1b 100%);
+            font-size: 1.1rem;
+            min-width: 104px;
+        }
+
+        /* Wellen-Banner */
+        #waveBanner {
+            position: absolute;
+            top: 24%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            font-family: 'Black Ops One', sans-serif;
+            font-size: clamp(1.65rem, 5.8vw, 3rem);
+            color: #ff4757;
+            text-shadow: 0 4px 18px rgba(0, 0, 0, 0.98), 0 0 28px rgba(255, 46, 67, 0.8);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 15;
+            text-align: center;
+            width: 92%;
+        }
+
+        #waveBanner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Overlays (Start, Pause, Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(18, 22, 32, 0.88) 0%, rgba(5, 6, 10, 0.97) 100%);
+            backdrop-filter: blur(6px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            z-index: 30;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .modal-card {
+            background: linear-gradient(180deg, #161a24 0%, #0d1017 100%);
+            border: 3px solid #ff4757;
+            border-radius: 24px;
+            padding: 24px 22px;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.92), 0 0 32px rgba(255, 71, 87, 0.32);
+        }
+
+        .modal-icon {
+            font-size: 3rem;
+            margin-bottom: 4px;
+        }
+
+        .modal-title {
+            font-family: 'Black Ops One', sans-serif;
+            font-size: 1.9rem;
+            color: #ff4757;
+            letter-spacing: 1.5px;
+            text-shadow: 0 3px 10px rgba(255, 71, 87, 0.45);
+            margin-bottom: 6px;
+        }
+
+        .creator-tag {
+            display: inline-block;
+            background: rgba(255, 165, 2, 0.16);
+            border: 1.5px solid #ffa502;
+            color: #ffa502;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            padding: 4px 14px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .modal-desc {
+            font-size: 0.98rem;
+            color: #ced6e0;
+            line-height: 1.45;
+            margin-bottom: 14px;
+        }
+
+        .controls-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px dashed #57606f;
+            border-radius: 16px;
+            padding: 11px;
+            margin-bottom: 16px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+            text-align: left;
+            font-size: 0.86rem;
+            color: #dfe4ea;
+        }
+
+        .control-item strong {
+            color: #ffa502;
+            display: block;
+        }
+
+        .start-btn {
+            width: 100%;
+            padding: 15px 24px;
+            font-family: 'Black Ops One', sans-serif;
+            font-size: 1.25rem;
+            letter-spacing: 1.5px;
+            color: #ffffff;
+            background: linear-gradient(180deg, #ff4757 0%, #991b1b 100%);
+            border: 2px solid #ff7f8a;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #5c1010, 0 10px 24px rgba(255, 71, 87, 0.45);
+            transition: transform 0.1s ease;
+        }
+
+        .start-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #5c1010;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid #3d4454;
+            border-radius: 14px;
+            padding: 10px;
+        }
+
+        .stat-card span {
+            display: block;
+            font-size: 0.78rem;
+            color: #a4b0be;
+            text-transform: uppercase;
+        }
+
+        .stat-card strong {
+            font-size: 1.5rem;
+            color: #ffa502;
+        }
+
+        .footer-credit {
+            margin-top: 12px;
+            font-size: 0.78rem;
+            color: #747d8c;
+            letter-spacing: 0.5px;
+        }
+
+        @media (max-height: 460px) {
+            .modal-card { padding: 14px 18px; max-width: 500px; }
+            .modal-icon { font-size: 2rem; }
+            .modal-title { font-size: 1.5rem; }
+            .modal-desc { font-size: 0.85rem; margin-bottom: 8px; }
+            .controls-box { padding: 8px; margin-bottom: 10px; }
+            .start-btn { padding: 10px 18px; font-size: 1.05rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Oberes HUD -->
+    <div class="hud-top">
+        <div class="hud-panel hp-wrapper">
+            <div class="hud-label">
+                <span>❤️ GESUNDHEIT</span>
+                <span id="hpText">100%</span>
+            </div>
+            <div class="hp-bar-bg">
+                <div class="hp-bar-fill" id="hpBar"></div>
+            </div>
+        </div>
+
+        <div class="hud-panel wave-score-box">
+            <div class="wave-title" id="waveDisplay">WELLE 1</div>
+            <div class="score-text">PUNKTE: <span id="scoreDisplay">0</span> • 💀 <span id="killsDisplay">0</span></div>
+        </div>
+
+        <div class="hud-actions">
+            <button id="muteBtn" class="icon-btn" title="Ton an/aus">🔊</button>
+            <button id="pauseBtn" class="icon-btn" title="Pause">⏸️</button>
+        </div>
+    </div>
+
+    <!-- Wellen-Banner -->
+    <div id="waveBanner">WELLE 1</div>
+
+    <!-- Unteres HUD: 8er Röhrenmagazin & Daumen-Buttons -->
+    <div class="hud-bottom">
+        <div class="ammo-box">
+            <div class="hud-label">
+                <span>12-GAUGE TACTICAL</span>
+                <span id="ammoText" style="margin-left:8px; color:#ffa502;">8/8</span>
+            </div>
+            <div class="shells-row" id="shellsContainer"></div>
+        </div>
+
+        <div class="combat-controls">
+            <button id="reloadBtn" class="action-btn btn-reload">🔄<br>NACHLADEN</button>
+            <button id="fireBtn" class="action-btn btn-fire">💥<br>FEUER</button>
+        </div>
+    </div>
+
+    <!-- Startbildschirm -->
+    <div id="startScreen" class="overlay">
+        <div class="modal-card">
+            <div class="modal-icon">🧟‍♂️🔫💥</div>
+            <div class="modal-title">DEAD ZONE: PUMP-ACTION</div>
+            <div class="creator-tag">A Game by Michael Willert</div>
+            <p class="modal-desc">Überlebe den Ansturm entstellter Untoter mit deiner 12-Gauge-Pumpgun! Tippe direkt auf Zombies, um zu zielen und abzudrücken – ab Welle 4 bricht die Hölle los!</p>
+
+            <div class="controls-box">
+                <div class="control-item">
+                    <strong>📱 Touch-Zielen</strong>
+                    Direkt auf Zombies tippen = Zielen & Feuern!
+                </div>
+                <div class="control-item">
+                    <strong>🔄 Nachladen</strong>
+                    „NACHLADEN“ (oder R / Rechtsklick)
+                </div>
+                <div class="control-item">
+                    <strong>🎯 Kopfschuss</strong>
+                    Auf den Kopf zielen = 2x Krit-Schaden!
+                </div>
+                <div class="control-item">
+                    <strong>⚠️ Ab Welle 4</strong>
+                    Gepanzerte Brutes & Horden-Raserei!
+                </div>
+            </div>
+
+            <button id="startBtn" class="start-btn">🔥 SPIEL STARTEN</button>
+        </div>
+    </div>
+
+    <!-- Pause-Bildschirm -->
+    <div id="pauseScreen" class="overlay hidden">
+        <div class="modal-card">
+            <div class="modal-icon">⏸️🧟</div>
+            <div class="modal-title">PAUSE</div>
+            <p class="modal-desc">Lauf abkühlen lassen und Patronen sortieren...</p>
+            <button id="resumeBtn" class="start-btn">▶️ WEITERKÄMPFEN</button>
+        </div>
+    </div>
+
+    <!-- Game-Over-Bildschirm -->
+    <div id="gameOverScreen" class="overlay hidden">
+        <div class="modal-card">
+            <div class="modal-icon">☠️🩸</div>
+            <div class="modal-title">ÜBERRANNT!</div>
+            <div class="creator-tag">A Game by Michael Willert</div>
+            <p class="modal-desc" id="deathReason">Die Zombie-Horde hat deine Stellung durchbrochen.</p>
+
+            <div class="stats-row">
+                <div class="stat-card">
+                    <span>PUNKTE</span>
+                    <strong id="finalScore">0</strong>
+                </div>
+                <div class="stat-card">
+                    <span>HIGHSCORE</span>
+                    <strong id="finalHighScore">0</strong>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="start-btn">🔄 NOCHMAL SPIELEN</button>
+            <div class="footer-credit">Created by Michael Willert</div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * DEAD ZONE: PUMP-ACTION – by Michael Willert
+ * 3D-Perspektiv First-Person Zombie-Shooter mit:
+ * - Authentischem "RATSCH-RATSCH" Pump-Action-Sound (Multi-Ratchet-Impulse + hochfrequente Metall-Resonanzbandpässe)
+ * - Detaillierten, gruseligen verwesenden Zombies (Rippen, hohle Wangen, blutige Zähne, zuckende Gliedmaßen, gepanzerte Brutes)
+ * - Steilem Schwierigkeitsanstieg ab Welle 4 (Horden-Raserei)
+ */
+
+// ============================================================================
+// 1. ULTRA-REALISTISCHER "RATSCH-RATSCH" PUMPGUN AUDIO SYNTHESIZER
+// ============================================================================
+class PumpgunAudioEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.distortionCurve = null;
+        this.reverbBuffer = null;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+                this.distortionCurve = this.makeDistortionCurve(95);
+                this.reverbBuffer = this.createStreetReverbBuffer(1.15);
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    makeDistortionCurve(amount) {
+        const n = 44100;
+        const curve = new Float32Array(n);
+        const deg = Math.PI / 180;
+        for (let i = 0; i < n; i++) {
+            const x = (i * 2) / n - 1;
+            curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+        }
+        return curve;
+    }
+
+    createStreetReverbBuffer(duration) {
+        const len = Math.floor(this.ctx.sampleRate * duration);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+            const decay = Math.pow(1 - i / len, 2.5);
+            data[i] = (Math.random() * 2 - 1) * decay * 0.45;
+        }
+        return buf;
+    }
+
+    createNoiseBuffer(duration) {
+        const len = Math.floor(this.ctx.sampleRate * duration);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        return buf;
+    }
+
+    // Wuchtiger 12-Gauge Pumpgun-Schuss + anschließendes "RATSCH - RATSCH"
+    playShotgunBlast() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+
+        // 1. Sub-Bass Druckwelle (120 Hz -> 22 Hz)
+        const subOsc = this.ctx.createOscillator();
+        const subGain = this.ctx.createGain();
+        subOsc.type = 'sine';
+        subOsc.frequency.setValueAtTime(120, now);
+        subOsc.frequency.exponentialRampToValueAtTime(22, now + 0.3);
+
+        subGain.gain.setValueAtTime(0.98, now);
+        subGain.gain.exponentialRampToValueAtTime(0.008, now + 0.34);
+
+        subOsc.connect(subGain);
+        subGain.connect(this.ctx.destination);
+        subOsc.start(now);
+        subOsc.stop(now + 0.35);
+
+        // 2. Knackiger Pulver-Knall mit Waveshaper
+        const crackNoise = this.ctx.createBufferSource();
+        crackNoise.buffer = this.createNoiseBuffer(0.45);
+
+        const bandpass = this.ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.setValueAtTime(1020, now);
+        bandpass.frequency.exponentialRampToValueAtTime(210, now + 0.35);
+        bandpass.Q.value = 0.72;
+
+        const shaper = this.ctx.createWaveShaper();
+        shaper.curve = this.distortionCurve;
+        shaper.oversample = '2x';
+
+        const crackGain = this.ctx.createGain();
+        crackGain.gain.setValueAtTime(0.88, now);
+        crackGain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+
+        crackNoise.connect(bandpass);
+        bandpass.connect(shaper);
+        shaper.connect(crackGain);
+        crackGain.connect(this.ctx.destination);
+
+        // 3. Straßen-Nachhall
+        if (this.reverbBuffer) {
+            const convolver = this.ctx.createConvolver();
+            convolver.buffer = this.reverbBuffer;
+            const revGain = this.ctx.createGain();
+            revGain.gain.setValueAtTime(0.42, now);
+            revGain.gain.exponentialRampToValueAtTime(0.005, now + 0.95);
+            crackGain.connect(convolver);
+            convolver.connect(revGain);
+            revGain.connect(this.ctx.destination);
+        }
+
+        crackNoise.start(now);
+
+        // 4. Authentisches zweifaches "RATSCH - RATSCH" Repetieren ab 0.32s
+        this.playRatschRatsch(now + 0.32);
+    }
+
+    /**
+     * Erzeugt einen einzelnen mechanischen "RATSCH"-Zug des Pumpgun-Gestänges:
+     * - 7 schnelle Ratschen-Mikroimpulse (8-11ms Abstand), wie wenn die Action-Bars über die Sperrklinken rattern
+     * - Drei hochgüte-metallische Resonanzfilter (1800 Hz, 3100 Hz, 4600 Hz)
+     * - Scharfes Hochpass-Reibungsrauschen von Stahl auf Stahl
+     */
+    triggerSingleRatschStroke(startTime, isForwardStroke = false) {
+        const duration = isForwardStroke ? 0.085 : 0.095;
+
+        // A. Scharfes Stahl-auf-Stahl Reibungsrauschen (High-Pass + 3 metallische Resonatoren)
+        const noiseSrc = this.ctx.createBufferSource();
+        noiseSrc.buffer = this.createNoiseBuffer(duration + 0.03);
+
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(1400, startTime);
+
+        const res1 = this.ctx.createBiquadFilter();
+        res1.type = 'bandpass';
+        res1.frequency.setValueAtTime(isForwardStroke ? 1950 : 1800, startTime);
+        res1.Q.value = 6.5;
+
+        const res2 = this.ctx.createBiquadFilter();
+        res2.type = 'bandpass';
+        res2.frequency.setValueAtTime(isForwardStroke ? 3300 : 3100, startTime);
+        res2.Q.value = 7.5;
+
+        const res3 = this.ctx.createBiquadFilter();
+        res3.type = 'bandpass';
+        res3.frequency.setValueAtTime(isForwardStroke ? 4850 : 4600, startTime);
+        res3.Q.value = 8.0;
+
+        const strokeGain = this.ctx.createGain();
+        strokeGain.gain.setValueAtTime(0.01, startTime);
+        strokeGain.gain.linearRampToValueAtTime(0.42, startTime + 0.015);
+        strokeGain.gain.setValueAtTime(0.38, startTime + duration * 0.7);
+        strokeGain.gain.exponentialRampToValueAtTime(0.008, startTime + duration + 0.02);
+
+        noiseSrc.connect(hp);
+        hp.connect(res1);
+        hp.connect(res2);
+        hp.connect(res3);
+        res1.connect(strokeGain);
+        res2.connect(strokeGain);
+        res3.connect(strokeGain);
+        strokeGain.connect(this.ctx.destination);
+        noiseSrc.start(startTime);
+
+        // B. 7 schnelle mechanische Ratschen-Zähne (8-11ms Abstand -> charakteristisches "R-R-R-RATSCH!")
+        const toothCount = 7;
+        for (let i = 0; i < toothCount; i++) {
+            const spacing = isForwardStroke ? 0.0085 : 0.0105;
+            const t = startTime + i * spacing;
+            const toothOsc = this.ctx.createOscillator();
+            const toothGain = this.ctx.createGain();
+
+            toothOsc.type = 'square';
+            const baseFreq = isForwardStroke ? (2100 + i * 140) : (2650 - i * 110);
+            toothOsc.frequency.setValueAtTime(baseFreq, t);
+            toothOsc.frequency.exponentialRampToValueAtTime(baseFreq * 0.45, t + 0.007);
+
+            toothGain.gain.setValueAtTime(0.22, t);
+            toothGain.gain.exponentialRampToValueAtTime(0.004, t + 0.008);
+
+            toothOsc.connect(toothGain);
+            toothGain.connect(this.ctx.destination);
+            toothOsc.start(t);
+            toothOsc.stop(t + 0.009);
+        }
+
+        // C. Am Ende des Vorwärtszugs ("RATSCH" nach vorne): Schwerer Stahl-Verschluss-Schlag!
+        if (isForwardStroke) {
+            const lockT = startTime + duration * 0.85;
+            const lockOsc = this.ctx.createOscillator();
+            const lockGain = this.ctx.createGain();
+            lockOsc.type = 'triangle';
+            lockOsc.frequency.setValueAtTime(980, lockT);
+            lockOsc.frequency.exponentialRampToValueAtTime(210, lockT + 0.045);
+
+            lockGain.gain.setValueAtTime(0.45, lockT);
+            lockGain.gain.exponentialRampToValueAtTime(0.005, lockT + 0.05);
+
+            lockOsc.connect(lockGain);
+            lockGain.connect(this.ctx.destination);
+            lockOsc.start(lockT);
+            lockOsc.stop(lockT + 0.055);
+        }
+    }
+
+    // Komplettes zweiphasiges "RATSCH - RATSCH" beim Repetieren der Pumpgun
+    playRatschRatsch(startTime) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const t0 = startTime || this.ctx.currentTime;
+        // 1. "RATSCH!" (Vorderschaft kraftvoll nach hinten reißen & leere Hülse auswerfen)
+        this.triggerSingleRatschStroke(t0, false);
+
+        // 2. Kurze Pause (170ms), dann 2. "RATSCH!" (Vorderschaft nach vorne stoßen & verriegeln)
+        this.triggerSingleRatschStroke(t0 + 0.17, true);
+    }
+
+    // Einzelne Schrotpatrone von unten ins Röhrenmagazin drücken ("Klick-Snick")
+    playShellInsert() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(980, now);
+        osc.frequency.exponentialRampToValueAtTime(1850, now + 0.032);
+        osc.frequency.exponentialRampToValueAtTime(560, now + 0.072);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.078);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.082);
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = this.createNoiseBuffer(0.05);
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 3400;
+        bp.Q.value = 4.0;
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.18, now);
+        nGain.gain.exponentialRampToValueAtTime(0.005, now + 0.048);
+
+        noise.connect(bp);
+        bp.connect(nGain);
+        nGain.connect(this.ctx.destination);
+        noise.start(now);
+    }
+
+    playEmptyClick() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(1250, now);
+        osc.frequency.exponentialRampToValueAtTime(360, now + 0.035);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.04);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+    }
+
+    playHit(isHeadshot = false) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isHeadshot ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(isHeadshot ? 960 : 180, now);
+        osc.frequency.exponentialRampToValueAtTime(isHeadshot ? 1480 : 58, now + 0.11);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+    }
+
+    playExplosion() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = this.createNoiseBuffer(0.8);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(680, now);
+        filter.frequency.exponentialRampToValueAtTime(55, now + 0.75);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.85, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.78);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+    }
+
+    playPlayerHurt() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.linearRampToValueAtTime(68, now + 0.25);
+        gain.gain.setValueAtTime(0.34, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+    }
+}
+
+// ============================================================================
+// 2. SPIELZUSTAND & VARIABLEN
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const audio = new PumpgunAudioEngine();
+
+const hpBar = document.getElementById('hpBar');
+const hpText = document.getElementById('hpText');
+const waveDisplay = document.getElementById('waveDisplay');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const killsDisplay = document.getElementById('killsDisplay');
+const ammoText = document.getElementById('ammoText');
+const shellsContainer = document.getElementById('shellsContainer');
+const reloadBtn = document.getElementById('reloadBtn');
+const fireBtn = document.getElementById('fireBtn');
+const waveBanner = document.getElementById('waveBanner');
+
+const startScreen = document.getElementById('startScreen');
+const pauseScreen = document.getElementById('pauseScreen');
+const gameOverScreen = document.getElementById('gameOverScreen');
+
+let highScore = 0;
+try {
+    highScore = parseInt(localStorage.getItem('dead_zone_pump_highscore') || '0', 10) || 0;
+} catch (e) {
+    highScore = 0;
+}
+
+const STATE = { START: 0, PLAYING: 1, PAUSED: 2, GAMEOVER: 3 };
+let gameState = STATE.START;
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+let horizonY = height * 0.43;
+let vanishX = width * 0.5;
+
+const MAX_AMMO = 8;
+const player = {
+    hp: 100,
+    maxHp: 100,
+    ammo: MAX_AMMO,
+    isReloading: false,
+    reloadTimer: 0,
+    fireCooldown: 0,
+    recoil: 0,
+    pumpSlide: 0, // 0 = vorne verriegelt, 1 = nach hinten gerissen
+    muzzleFlash: 0,
+    hurtFlash: 0,
+    swayPhase: 0
+};
+
+const crosshair = {
+    x: width * 0.5,
+    y: height * 0.52,
+    spread: 18
+};
+
+let score = 0;
+let kills = 0;
+let wave = 1;
+let zombiesToSpawn = 0;
+let spawnTimer = 0;
+let wavePauseTimer = 0;
+let screenShake = 0;
+let lastTime = 0;
+let animTime = 0;
+
+let zombies = [];
+let barrels = [];
+let particles = [];
+let ejectedShells = [];
+let floatingTexts = [];
+let embers = [];
+
+// ============================================================================
+// 3. RESPONSIVE CANVAS & HUD-UPDATES
+// ============================================================================
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    horizonY = height * 0.43;
+    vanishX = width * 0.5;
+
+    crosshair.x = Math.min(width - 30, Math.max(30, crosshair.x));
+    crosshair.y = Math.min(height - 90, Math.max(50, crosshair.y));
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+function updateAmmoHUD() {
+    ammoText.textContent = `${player.ammo}/${MAX_AMMO}`;
+    shellsContainer.innerHTML = '';
+    for (let i = 0; i < MAX_AMMO; i++) {
+        const div = document.createElement('div');
+        div.className = 'shell-icon' + (i >= player.ammo ? ' spent' : '');
+        shellsContainer.appendChild(div);
+    }
+
+    if (player.ammo === 0 && !player.isReloading) {
+        reloadBtn.classList.add('pulse-alert');
+    } else {
+        reloadBtn.classList.remove('pulse-alert');
+    }
+}
+
+function updateHpHUD() {
+    const pct = Math.max(0, Math.round((player.hp / player.maxHp) * 100));
+    hpText.textContent = `${pct}%`;
+    hpBar.style.width = `${pct}%`;
+    if (pct <= 30) {
+        hpBar.style.background = '#ff4757';
+    } else if (pct <= 60) {
+        hpBar.style.background = 'linear-gradient(90deg, #ff4757, #ffa502)';
+    } else {
+        hpBar.style.background = 'linear-gradient(90deg, #ff4757, #2ed573)';
+    }
+}
+
+function showWaveBanner(text) {
+    waveBanner.textContent = text;
+    waveBanner.classList.add('show');
+    setTimeout(() => waveBanner.classList.remove('show'), 2100);
+}
+
+// ============================================================================
+// 4. 3D-PERSPEKTIV-PROJEKTION
+// ============================================================================
+function project3D(worldX, z) {
+    const perspective = Math.pow(z, 1.28);
+    const roadHalfWidth = (width * 0.56) * perspective + 26;
+    const screenX = vanishX + worldX * roadHalfWidth;
+    const groundY = horizonY + (height - horizonY) * perspective;
+    const scale = 0.14 + perspective * 1.18;
+    return { screenX, groundY, scale };
+}
+
+// ============================================================================
+// 5. PUMPGUN FEUERN & DURCHLADEN
+// ============================================================================
+function firePumpgun() {
+    if (gameState !== STATE.PLAYING) return;
+    if (player.fireCooldown > 0) return;
+
+    if (player.isReloading) {
+        if (player.ammo > 0) {
+            player.isReloading = false;
+            audio.playRatschRatsch();
+        } else {
+            return;
+        }
+    }
+
+    if (player.ammo <= 0) {
+        audio.playEmptyClick();
+        reloadBtn.classList.add('pulse-alert');
+        spawnFloatingText(crosshair.x, crosshair.y - 25, 'LEER! NACHLADEN!', '#ffa502');
+        return;
+    }
+
+    player.ammo--;
+    player.fireCooldown = 0.64; // Zeit für Schuss + zweifaches "RATSCH - RATSCH"
+    player.recoil = 1.0;
+    player.muzzleFlash = 1.0;
+    screenShake = 12;
+    crosshair.spread = 42;
+
+    audio.playShotgunBlast();
+    updateAmmoHUD();
+
+    // Rote Schrotpatrone fliegt im Bogen aus dem rechten Auswurffenster beim ersten "RATSCH"
+    setTimeout(() => {
+        if (gameState === STATE.PLAYING) {
+            ejectedShells.push({
+                x: width * 0.66,
+                y: height * 0.72,
+                vx: 195 + Math.random() * 85,
+                vy: -320 - Math.random() * 90,
+                rot: -0.3,
+                vRot: 18
+            });
+        }
+    }, 330);
+
+    // Mündungsfeuer-Funken
+    for (let i = 0; i < 16; i++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.3;
+        const spd = 140 + Math.random() * 280;
+        particles.push({
+            x: width * 0.56,
+            y: height * 0.68,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 3 + Math.random() * 4.5,
+            color: Math.random() > 0.35 ? '#ffa502' : '#ff4757',
+            life: 0.24
+        });
+    }
+
+    let hitSomething = false;
+
+    // 1. Explosive Fässer prüfen
+    for (let i = barrels.length - 1; i >= 0; i--) {
+        const b = barrels[i];
+        const proj = project3D(b.worldX, b.z);
+        const bw = 46 * proj.scale;
+        const bh = 68 * proj.scale;
+        if (
+            Math.abs(crosshair.x - proj.screenX) < bw * 0.75 + 16 &&
+            crosshair.y > proj.groundY - bh - 15 &&
+            crosshair.y < proj.groundY + 15
+        ) {
+            detonateBarrel(i);
+            hitSomething = true;
+            break;
+        }
+    }
+
+    // 2. Zombies prüfen (Schrot-Garbe)
+    const sortedZombies = [...zombies].sort((a, b) => b.z - a.z);
+    let pelletsHit = 0;
+
+    for (const zmb of sortedZombies) {
+        if (zmb.dead) continue;
+        const proj = project3D(zmb.worldX, zmb.z);
+        const zw = zmb.width * proj.scale;
+        const zh = zmb.height * proj.scale;
+
+        const hitRadiusX = zw * 0.62 + 18;
+        const topY = proj.groundY - zh - 14;
+        const bottomY = proj.groundY + 10;
+
+        if (
+            Math.abs(crosshair.x - proj.screenX) <= hitRadiusX &&
+            crosshair.y >= topY &&
+            crosshair.y <= bottomY
+        ) {
+            const headLine = proj.groundY - zh * 0.72;
+            const isHeadshot = crosshair.y <= headLine;
+            const proximityMultiplier = 0.74 + zmb.z * 0.88;
+            const baseDmg = isHeadshot ? 102 : 56;
+            const totalDmg = Math.round(baseDmg * proximityMultiplier);
+
+            damageZombie(zmb, totalDmg, isHeadshot, proj.screenX, crosshair.y);
+            hitSomething = true;
+            pelletsHit++;
+
+            if (pelletsHit >= 2) break;
+        }
+    }
+
+    if (!hitSomething) {
+        for (let i = 0; i < 6; i++) {
+            particles.push({
+                x: crosshair.x + (Math.random() - 0.5) * 24,
+                y: crosshair.y + (Math.random() - 0.5) * 24,
+                vx: (Math.random() - 0.5) * 140,
+                vy: -60 - Math.random() * 100,
+                size: 3,
+                color: '#dfe4ea',
+                life: 0.25
+            });
+        }
+    }
+}
+
+function startReload() {
+    if (gameState !== STATE.PLAYING) return;
+    if (player.isReloading || player.ammo >= MAX_AMMO) return;
+
+    player.isReloading = true;
+    player.reloadTimer = 0.18;
+    reloadBtn.classList.remove('pulse-alert');
+}
+
+function damageZombie(zmb, dmg, isHeadshot, hitX, hitY) {
+    zmb.hp -= dmg;
+    zmb.hitFlash = 0.16;
+    zmb.z = Math.max(0.06, zmb.z - (isHeadshot ? 0.075 : 0.045));
+
+    audio.playHit(isHeadshot);
+
+    const bloodColor = isHeadshot ? '#dc2626' : '#881337';
+    for (let i = 0; i < (isHeadshot ? 18 : 11); i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 85 + Math.random() * 210;
+        particles.push({
+            x: hitX,
+            y: hitY,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 50,
+            size: 3.5 + Math.random() * 4.5,
+            color: bloodColor,
+            life: 0.48
+        });
+    }
+
+    if (zmb.hp <= 0) {
+        zmb.dead = true;
+        zmb.decapitated = isHeadshot;
+        kills++;
+        killsDisplay.textContent = kills;
+
+        const pts = (isHeadshot ? 150 : 100) * (zmb.type === 'brute' ? 2 : 1);
+        score += pts;
+        scoreDisplay.textContent = score;
+
+        spawnFloatingText(
+            hitX,
+            hitY - 20,
+            isHeadshot ? `💥 HEADSHOT! +${pts}` : `+${pts}`,
+            isHeadshot ? '#ff4757' : '#ffa502'
+        );
+    } else {
+        spawnFloatingText(
+            hitX,
+            hitY - 15,
+            isHeadshot ? `KRIT! -${dmg}` : `-${dmg}`,
+            '#ffffff'
+        );
+    }
+}
+
+function detonateBarrel(index) {
+    const barrel = barrels[index];
+    const proj = project3D(barrel.worldX, barrel.z);
+    barrels.splice(index, 1);
+
+    audio.playExplosion();
+    screenShake = 18;
+
+    for (let i = 0; i < 34; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 120 + Math.random() * 340;
+        particles.push({
+            x: proj.screenX,
+            y: proj.groundY - 30 * proj.scale,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 90,
+            size: 6 + Math.random() * 8,
+            color: i % 2 === 0 ? '#ff4757' : '#ffa502',
+            life: 0.65
+        });
+    }
+
+    spawnFloatingText(proj.screenX, proj.groundY - 50, '💥 KABOOM! +250', '#ffa502');
+    score += 250;
+    scoreDisplay.textContent = score;
+
+    zombies.forEach(zmb => {
+        if (!zmb.dead && Math.abs(zmb.z - barrel.z) < 0.25 && Math.abs(zmb.worldX - barrel.worldX) < 0.78) {
+            const zProj = project3D(zmb.worldX, zmb.z);
+            damageZombie(zmb, 230, true, zProj.screenX, zProj.groundY - 40 * zProj.scale);
+        }
+    });
+}
+
+// ============================================================================
+// 6. TOUCH- & MAUS-STEUERUNG
+// ============================================================================
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState !== STATE.PLAYING) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    crosshair.x = t.clientX;
+    crosshair.y = t.clientY;
+    firePumpgun();
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (gameState !== STATE.PLAYING) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    crosshair.x = t.clientX;
+    crosshair.y = t.clientY;
+}, { passive: false });
+
+canvas.addEventListener('mousemove', (e) => {
+    crosshair.x = e.clientX;
+    crosshair.y = e.clientY;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (gameState !== STATE.PLAYING) return;
+    crosshair.x = e.clientX;
+    crosshair.y = e.clientY;
+    if (e.button === 2) startReload();
+    else firePumpgun();
+});
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+fireBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    firePumpgun();
+}, { passive: false });
+fireBtn.addEventListener('mousedown', (e) => {
+    e.stopPropagation();
+    firePumpgun();
+});
+
+reloadBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    startReload();
+}, { passive: false });
+reloadBtn.addEventListener('mousedown', (e) => {
+    e.stopPropagation();
+    startReload();
+});
+
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        e.preventDefault();
+        if (gameState === STATE.PLAYING) firePumpgun();
+        else if (gameState === STATE.START || gameState === STATE.GAMEOVER) startGame();
+    } else if (e.code === 'KeyR') {
+        if (gameState === STATE.PLAYING) startReload();
+    } else if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (gameState === STATE.PLAYING) pauseGame();
+        else if (gameState === STATE.PAUSED) resumeGame();
+    }
+});
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+
+document.getElementById('pauseBtn').addEventListener('click', () => {
+    if (gameState === STATE.PLAYING) pauseGame();
+    else if (gameState === STATE.PAUSED) resumeGame();
+});
+
+const muteBtn = document.getElementById('muteBtn');
+muteBtn.addEventListener('click', () => {
+    const m = audio.toggleMute();
+    muteBtn.textContent = m ? '🔇' : '🔊';
+    muteBtn.classList.toggle('muted', m);
+});
+
+// ============================================================================
+// 7. WELLEN-SYSTEM MIT STEILEM ANSTIEG AB WELLE 4
+// ============================================================================
+function startGame() {
+    audio.init();
+    audio.playRatschRatsch();
+
+    player.hp = 100;
+    player.ammo = MAX_AMMO;
+    player.isReloading = false;
+    player.fireCooldown = 0;
+    player.recoil = 0;
+    player.pumpSlide = 0;
+    player.muzzleFlash = 0;
+    player.hurtFlash = 0;
+
+    score = 0;
+    kills = 0;
+    wave = 1;
+    zombies = [];
+    barrels = [];
+    particles = [];
+    ejectedShells = [];
+    floatingTexts = [];
+
+    embers = [];
+    for (let i = 0; i < 28; i++) {
+        embers.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            vy: -18 - Math.random() * 28,
+            vx: (Math.random() - 0.5) * 20,
+            size: 1.5 + Math.random() * 2.5,
+            alpha: 0.3 + Math.random() * 0.6
+        });
+    }
+
+    scoreDisplay.textContent = '0';
+    killsDisplay.textContent = '0';
+    updateHpHUD();
+    updateAmmoHUD();
+
+    startScreen.classList.add('hidden');
+    pauseScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+
+    setupWave(1);
+    gameState = STATE.PLAYING;
+    lastTime = performance.now();
+}
+
+function setupWave(waveNum) {
+    wave = waveNum;
+
+    if (wave >= 4) {
+        waveDisplay.textContent = `WELLE ${wave} 🔥`;
+        waveDisplay.classList.add('frenzy');
+        // Dramatischer Sprung der Zombie-Anzahl ab Welle 4!
+        zombiesToSpawn = 16 + (wave - 4) * 7;
+        spawnTimer = 0.35;
+        if (wave === 4) {
+            showWaveBanner('⚠️ WELLE 4 – HORDEN-RASEREI! ⚠️');
+        } else {
+            showWaveBanner(`🔥 WELLE ${wave} – TÖDLICHER ANSTURM! 🔥`);
+        }
+    } else {
+        waveDisplay.textContent = `WELLE ${wave}`;
+        waveDisplay.classList.remove('frenzy');
+        zombiesToSpawn = 4 + wave * 2; // Wellen 1-3: 6, 8, 10 Zombies zum Warmwerden
+        spawnTimer = 0.7;
+        showWaveBanner(`WELLE ${wave}`);
+    }
+
+    if (barrels.length < 2) {
+        barrels.push({
+            worldX: (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.35),
+            z: 0.22 + Math.random() * 0.22
+        });
+    }
+}
+
+function spawnZombie(forcedX = null) {
+    const roll = Math.random();
+    let type = 'walker';
+
+    if (wave >= 4) {
+        // Ab Welle 4 häufige Gepanzerte Brutes & Sprinter
+        if (roll > 0.68) type = 'brute';
+        else if (roll > 0.32) type = 'runner';
+    } else {
+        if (wave >= 2 && roll > 0.72) type = 'runner';
+        if (wave >= 3 && roll > 0.90) type = 'brute';
+    }
+
+    // Deutlicher Geschwindigkeits-Boost ab Welle 4
+    const frenzySpeedBoost = wave >= 4 ? (1.28 + (wave - 4) * 0.07) : 1.0;
+
+    const cfg = {
+        walker: { hp: 52, speed: (0.082 + wave * 0.005) * frenzySpeedBoost, width: 66, height: 148, dmg: 18 },
+        runner: { hp: 42, speed: (0.145 + wave * 0.007) * frenzySpeedBoost, width: 60, height: 135, dmg: 16 },
+        brute:  { hp: 165, speed: (0.068 + wave * 0.004) * frenzySpeedBoost, width: 92, height: 176, dmg: 32 }
+    }[type];
+
+    zombies.push({
+        type,
+        worldX: forcedX !== null ? forcedX : (Math.random() - 0.5) * 1.38,
+        z: 0.04,
+        hp: cfg.hp,
+        maxHp: cfg.hp,
+        speed: cfg.speed,
+        width: cfg.width,
+        height: cfg.height,
+        dmg: cfg.dmg,
+        wobblePhase: Math.random() * Math.PI * 2,
+        twitchSeed: Math.random() * 100,
+        hitFlash: 0,
+        dead: false,
+        decapitated: false,
+        deathAnim: 0
+    });
+}
+
+function pauseGame() {
+    if (gameState !== STATE.PLAYING) return;
+    gameState = STATE.PAUSED;
+    pauseScreen.classList.remove('hidden');
+}
+
+function resumeGame() {
+    if (gameState !== STATE.PAUSED) return;
+    pauseScreen.classList.add('hidden');
+    gameState = STATE.PLAYING;
+    lastTime = performance.now();
+}
+
+function triggerGameOver() {
+    gameState = STATE.GAMEOVER;
+    if (score > highScore) {
+        highScore = score;
+        try {
+            localStorage.setItem('dead_zone_pump_highscore', String(highScore));
+        } catch (e) {}
+    }
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalHighScore').textContent = highScore;
+    document.getElementById('deathReason').textContent = `Du hast ${kills} Untote erledigt und bis Welle ${wave} durchgehalten!`;
+    gameOverScreen.classList.remove('hidden');
+}
+
+function spawnFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 0.85 });
+}
+
+// ============================================================================
+// 8. UPDATE-SCHLEIFE
+// ============================================================================
+function update(dt) {
+    animTime += dt;
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 42);
+    if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 4.5);
+    if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt * 14);
+    if (player.hurtFlash > 0) player.hurtFlash = Math.max(0, player.hurtFlash - dt * 2.5);
+    if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+    if (crosshair.spread > 18) crosshair.spread = Math.max(18, crosshair.spread - dt * 65);
+
+    // Synchronisation der Vorderschaft-Bewegung mit dem "RATSCH - RATSCH" Sound
+    if (player.fireCooldown > 0.04 && player.fireCooldown < 0.34) {
+        const phase = (0.34 - player.fireCooldown) / 0.30;
+        player.pumpSlide = Math.sin(phase * Math.PI);
+    } else {
+        player.pumpSlide = 0;
+    }
+
+    embers.forEach(e => {
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        if (e.y < 0) {
+            e.y = height;
+            e.x = Math.random() * width;
+        }
+    });
+
+    if (gameState !== STATE.PLAYING) return;
+
+    player.swayPhase += dt * 3.2;
+
+    // Einzelpatronen-Nachladevorgang + finales "RATSCH-RATSCH"-Durchladen
+    if (player.isReloading) {
+        player.reloadTimer -= dt;
+        if (player.reloadTimer <= 0) {
+            player.ammo++;
+            audio.playShellInsert();
+            updateAmmoHUD();
+            if (player.ammo >= MAX_AMMO) {
+                player.isReloading = false;
+                player.fireCooldown = 0.36;
+                audio.playRatschRatsch();
+            } else {
+                player.reloadTimer = 0.21;
+            }
+        }
+    }
+
+    // Wellen-Spawning (ab Welle 4 mit deutlich kürzeren Intervallen & Doppel-Flanken-Spawns!)
+    if (zombiesToSpawn > 0) {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+            if (wave >= 4 && zombiesToSpawn >= 2 && Math.random() < 0.45) {
+                // Gleichzeitiger Flanken-Angriff von links und rechts!
+                spawnZombie(-0.48 - Math.random() * 0.25);
+                spawnZombie(0.48 + Math.random() * 0.25);
+                zombiesToSpawn -= 2;
+            } else {
+                spawnZombie();
+                zombiesToSpawn--;
+            }
+
+            if (wave >= 4) {
+                spawnTimer = Math.max(0.32, 0.82 - (wave - 4) * 0.08) + Math.random() * 0.25;
+            } else {
+                spawnTimer = Math.max(0.85, 1.85 - wave * 0.22) + Math.random() * 0.45;
+            }
+        }
+    } else if (zombies.length === 0) {
+        wavePauseTimer += dt;
+        if (wavePauseTimer >= 1.35) {
+            wavePauseTimer = 0;
+            player.hp = Math.min(player.maxHp, player.hp + 15);
+            updateHpHUD();
+            setupWave(wave + 1);
+        }
+    }
+
+    // Zombies bewegen
+    for (let i = zombies.length - 1; i >= 0; i--) {
+        const zmb = zombies[i];
+
+        if (zmb.hitFlash > 0) zmb.hitFlash = Math.max(0, zmb.hitFlash - dt);
+
+        if (zmb.dead) {
+            zmb.deathAnim += dt * 3.5;
+            if (zmb.deathAnim >= 1) zombies.splice(i, 1);
+            continue;
+        }
+
+        zmb.wobblePhase += dt * (zmb.type === 'runner' ? 12 : 6.5);
+        zmb.z += zmb.speed * dt;
+
+        if (zmb.type === 'runner') {
+            zmb.worldX += Math.sin(zmb.wobblePhase * 0.75) * 0.65 * dt;
+        } else {
+            zmb.worldX += Math.sin(zmb.wobblePhase * 0.5) * 0.14 * dt;
+        }
+        zmb.worldX = Math.max(-0.78, Math.min(0.78, zmb.worldX));
+
+        if (zmb.z >= 1.0) {
+            player.hp -= zmb.dmg;
+            player.hurtFlash = 0.88;
+            screenShake = 16;
+            audio.playPlayerHurt();
+            updateHpHUD();
+            zombies.splice(i, 1);
+
+            if (player.hp <= 0) {
+                triggerGameOver();
+                return;
+            }
+        }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 420 * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = ejectedShells.length - 1; i >= 0; i--) {
+        const s = ejectedShells[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vy += 980 * dt;
+        s.rot += s.vRot * dt;
+        if (s.y > height + 50) ejectedShells.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 48 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+// ============================================================================
+// 9. ZEICHEN-ENGINE (HORROR-ZOMBIES & 12-GAUGE PUMPGUN)
+// ============================================================================
+function draw() {
+    ctx.save();
+
+    if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    // 1. Düsterer Nachthimmel & Blutmond ab Welle 4
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, '#05060c');
+    skyGrad.addColorStop(0.65, wave >= 4 ? '#240b14' : '#131929');
+    skyGrad.addColorStop(1, wave >= 4 ? '#3b101c' : '#261a29');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, horizonY);
+
+    const moonX = width * 0.72;
+    const moonY = horizonY * 0.34;
+    ctx.fillStyle = wave >= 4 ? 'rgba(255, 60, 60, 0.22)' : 'rgba(255, 243, 210, 0.14)';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = wave >= 4 ? '#ff7675' : '#fff5d6';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawSkyline();
+    drawPerspectiveStreet();
+
+    // 2. Tiefe-sortierte Fässer & Zombies
+    const renderList = [];
+    barrels.forEach(b => renderList.push({ kind: 'barrel', z: b.z, obj: b }));
+    zombies.forEach(z => renderList.push({ kind: 'zombie', z: z.z, obj: z }));
+    renderList.sort((a, b) => a.z - b.z);
+
+    renderList.forEach(item => {
+        if (item.kind === 'barrel') drawBarrel(item.obj);
+        else drawHorrorZombie(item.obj);
+    });
+
+    // 3. Funken & Blutpartikel
+    embers.forEach(e => {
+        ctx.fillStyle = `rgba(255, 140, 20, ${e.alpha})`;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // 4. Trefferzahlen
+    floatingTexts.forEach(ft => {
+        ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+        ctx.font = '700 20px "Black Ops One", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+    });
+    ctx.globalAlpha = 1;
+
+    // 5. Mündungsfeuer-Umgebungslicht
+    if (player.muzzleFlash > 0) {
+        ctx.fillStyle = `rgba(255, 195, 77, ${player.muzzleFlash * 0.25})`;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    // 6. Ausgeworfene Patronen & Detaillierte First-Person Pumpgun
+    drawEjectedShells();
+    drawDetailedPumpgun();
+
+    // 7. Fadenkreuz
+    if (gameState === STATE.PLAYING) {
+        drawCrosshair();
+    }
+
+    // 8. Schadens-Vignette
+    if (player.hurtFlash > 0) {
+        const hurtGrad = ctx.createRadialGradient(width / 2, height / 2, width * 0.2, width / 2, height / 2, width * 0.7);
+        hurtGrad.addColorStop(0, 'rgba(255, 0, 0, 0)');
+        hurtGrad.addColorStop(1, `rgba(200, 15, 30, ${player.hurtFlash * 0.68})`);
+        ctx.fillStyle = hurtGrad;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    ctx.restore();
+}
+
+function drawSkyline() {
+    ctx.fillStyle = '#0a0c12';
+    const buildings = [
+        { x: 0.02, w: 0.14, h: 95 },
+        { x: 0.15, w: 0.12, h: 65 },
+        { x: 0.28, w: 0.11, h: 110 },
+        { x: 0.58, w: 0.13, h: 85 },
+        { x: 0.73, w: 0.15, h: 120 },
+        { x: 0.87, w: 0.14, h: 75 }
+    ];
+    buildings.forEach(b => {
+        ctx.fillRect(width * b.x, horizonY - b.h, width * b.w, b.h + 2);
+    });
+}
+
+function drawPerspectiveStreet() {
+    const roadGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+    roadGrad.addColorStop(0, '#10131b');
+    roadGrad.addColorStop(1, '#202430');
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    const farLeft = vanishX - 34;
+    const farRight = vanishX + 34;
+    const nearLeft = -width * 0.08;
+    const nearRight = width * 1.08;
+
+    ctx.fillStyle = '#141720';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(farLeft, horizonY * 0.35);
+    ctx.lineTo(farLeft, horizonY);
+    ctx.lineTo(nearLeft, height);
+    ctx.lineTo(0, height);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(width, 0);
+    ctx.lineTo(farRight, horizonY * 0.35);
+    ctx.lineTo(farRight, horizonY);
+    ctx.lineTo(nearRight, height);
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Graffiti "M. WILLERT" an der linken Häuserwand
+    ctx.save();
+    ctx.translate(width * 0.075, horizonY + (height - horizonY) * 0.34);
+    ctx.rotate(-0.24);
+    ctx.font = '700 13px "Black Ops One", sans-serif';
+    ctx.fillStyle = 'rgba(255, 71, 87, 0.52)';
+    ctx.fillText('M. WILLERT', 0, 0);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(255, 165, 2, 0.3)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([18, 22]);
+    ctx.beginPath();
+    ctx.moveTo(vanishX, horizonY + 4);
+    ctx.lineTo(vanishX, height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+function drawBarrel(barrel) {
+    const proj = project3D(barrel.worldX, barrel.z);
+    const w = 44 * proj.scale;
+    const h = 64 * proj.scale;
+
+    ctx.save();
+    ctx.translate(proj.screenX, proj.groundY);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.65, h * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#1e272e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h, w, h, 5 * proj.scale);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f1c40f';
+    ctx.fillRect(-w / 2 + 1, -h * 0.62, w - 2, h * 0.22);
+
+    const flameH = (18 + Math.sin(animTime * 18) * 5) * proj.scale;
+    ctx.fillStyle = '#ffa502';
+    ctx.beginPath();
+    ctx.ellipse(0, -h - flameH * 0.35, w * 0.32, flameH * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+/**
+ * Gruselige, stark verwesende Horror-Zombies mit:
+ * - Nekrotischer Leichenhaut (fahles Grau-Grün / Leichenblau)
+ * - Zerrissener blutiger Kleidung mit freiliegenden Rippen & Brustbein
+ * - Asymmetrisch zuckenden, blutverschmierten Klauenarmen & hängenden Sehnen
+ * - Eingefallenen schwarzen Augenhöhlen mit glühend roten/krankhaft gelben Pupillen
+ * - Aufgerissenem Kiefer mit gezackten blutigen Zähnen & hohlen Wangen
+ * - Gepanzertem Brute-Helm & taktischer Weste (vor allem ab Welle 4)
+ */
+function drawHorrorZombie(zmb) {
+    const proj = project3D(zmb.worldX, zmb.z);
+    const w = zmb.width * proj.scale;
+    const h = zmb.height * proj.scale;
+
+    // Unheimliches Humpeln & Kopfüberzucken
+    const limpTilt = Math.sin(zmb.wobblePhase) * 0.11 + (zmb.type === 'runner' ? 0.14 : 0.04);
+    const headTwitch = Math.sin(animTime * 19 + zmb.twitchSeed) > 0.85 ? 0.22 : Math.sin(zmb.wobblePhase * 1.3) * 0.08;
+
+    ctx.save();
+    ctx.translate(proj.screenX, proj.groundY);
+
+    if (zmb.dead) {
+        ctx.globalAlpha = Math.max(0, 1 - zmb.deathAnim);
+        ctx.rotate(zmb.deathAnim * 1.35);
+        ctx.scale(1, Math.max(0.2, 1 - zmb.deathAnim * 0.72));
+    } else {
+        ctx.rotate(limpTilt);
+    }
+
+    // Bodenschatten
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.58, h * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const isFlash = zmb.hitFlash > 0;
+    const corpseSkin = isFlash
+        ? '#ffffff'
+        : (zmb.type === 'brute' ? '#58695e' : (zmb.type === 'runner' ? '#7a8b82' : '#6c7d73'));
+    const darkFlesh = isFlash ? '#ffcccc' : '#3d1c22';
+    const coatColor = isFlash
+        ? '#ffaaaa'
+        : (zmb.type === 'brute' ? '#1e242b' : (zmb.type === 'runner' ? '#2c1f2d' : '#25282c'));
+
+    // 1. Humpelnde Beine mit zerfetzten Hosenbeinen
+    const step = Math.sin(zmb.wobblePhase) * 6 * proj.scale;
+    ctx.fillStyle = '#181a1f';
+    ctx.fillRect(-w * 0.25, -h * 0.42 + step, w * 0.18, h * 0.42 - step);
+    ctx.fillRect(w * 0.07, -h * 0.42 - step, w * 0.18, h * 0.42 + step);
+
+    // Blutige Wunde am linken Knie
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.arc(-w * 0.16, -h * 0.22 + step, w * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Torso mit zerfetzter Kleidung & freiliegenden Rippen
+    ctx.fillStyle = coatColor;
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.36, -h * 0.77, w * 0.72, h * 0.39, 7 * proj.scale);
+    ctx.fill();
+
+    if (zmb.type === 'brute') {
+        // Gepanzerte Brustplatte beim Brute
+        ctx.fillStyle = '#374151';
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 2 * proj.scale;
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.32, -h * 0.75, w * 0.64, h * 0.28, 5 * proj.scale);
+        ctx.fill();
+        ctx.stroke();
+
+        // Blutige Einschuss-/Kratzspuren auf der Panzerung
+        ctx.strokeStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.18, -h * 0.68);
+        ctx.lineTo(w * 0.12, -h * 0.56);
+        ctx.stroke();
+    } else {
+        // Aufgerissener Brustkorb: dunkelrotes Fleisch & weiße Rippenbögen!
+        ctx.fillStyle = darkFlesh;
+        ctx.beginPath();
+        ctx.ellipse(-w * 0.04, -h * 0.60, w * 0.18, h * 0.12, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#d6d3c9';
+        ctx.lineWidth = Math.max(1.5, 2.2 * proj.scale);
+        for (let r = 0; r < 3; r++) {
+            const ry = -h * (0.65 - r * 0.045);
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.16, ry);
+            ctx.quadraticCurveTo(-w * 0.04, ry + 3 * proj.scale, w * 0.09, ry - 1 * proj.scale);
+            ctx.stroke();
+        }
+    }
+
+    // 3. Asymmetrisch ausgestreckte, zuckende Klauenarme mit blutigen Händen
+    const leftArmLift = Math.sin(zmb.wobblePhase * 1.2) * 8 * proj.scale;
+    const rightArmLift = Math.cos(zmb.wobblePhase * 0.9) * 10 * proj.scale;
+
+    ctx.fillStyle = corpseSkin;
+    // Linker Arm (höher erhoben)
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.52, -h * 0.76 + leftArmLift, w * 0.16, h * 0.35, 5 * proj.scale);
+    ctx.fill();
+    // Rechter Arm (hängt etwas tiefer, hängende Sehne)
+    ctx.beginPath();
+    ctx.roundRect(w * 0.36, -h * 0.70 - rightArmLift, w * 0.16, h * 0.36, 5 * proj.scale);
+    ctx.fill();
+
+    // Blutverschmierte Hände & Klauen
+    ctx.fillStyle = '#881337';
+    ctx.beginPath();
+    ctx.arc(-w * 0.44, -h * 0.41 + leftArmLift, w * 0.085, 0, Math.PI * 2);
+    ctx.arc(w * 0.44, -h * 0.34 - rightArmLift, w * 0.085, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Entstellter Schädel (nur zeichnen, wenn nicht per Headshot gesprengt)
+    if (!zmb.decapitated) {
+        const headR = w * 0.25;
+        const headY = -h * 0.86;
+
+        ctx.save();
+        ctx.translate(0, headY);
+        ctx.rotate(headTwitch);
+
+        // Hauptschädel mit eingefallenen Wangen
+        ctx.fillStyle = corpseSkin;
+        ctx.beginPath();
+        ctx.arc(0, -headR * 0.1, headR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Schmalerer, knochiger Unterkiefer
+        ctx.beginPath();
+        ctx.roundRect(-headR * 0.62, headR * 0.35, headR * 1.24, headR * 0.65, 4 * proj.scale);
+        ctx.fill();
+
+        // Tiefe schwarze Augenhöhlen
+        ctx.fillStyle = '#090a0f';
+        ctx.beginPath();
+        ctx.ellipse(-headR * 0.38, -headR * 0.12, headR * 0.27, headR * 0.22, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(headR * 0.38, -headR * 0.12, headR * 0.27, headR * 0.22, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glühende, unheimliche Augen (rot bei Brute/Runner, krankhaft gelb-rot bei Walker)
+        ctx.fillStyle = zmb.type === 'walker' ? '#facc15' : '#ff1e38';
+        ctx.shadowColor = '#ff1e38';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(-headR * 0.38, -headR * 0.12, headR * 0.11, 0, Math.PI * 2);
+        ctx.arc(headR * 0.38, -headR * 0.12, headR * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Schwarze Nasenhöhle (Totenkopf-Look)
+        ctx.fillStyle = '#111318';
+        ctx.beginPath();
+        ctx.moveTo(0, headR * 0.05);
+        ctx.lineTo(-headR * 0.12, headR * 0.26);
+        ctx.lineTo(headR * 0.12, headR * 0.26);
+        ctx.closePath();
+        ctx.fill();
+
+        // Aufgerissener, blutiger Kiefer mit gezackten Zähnen
+        ctx.fillStyle = '#3b0710';
+        ctx.beginPath();
+        ctx.ellipse(0, headR * 0.62, headR * 0.44, headR * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gezackte Zähne oben und unten
+        ctx.fillStyle = '#e5e0d0';
+        const toothW = headR * 0.13;
+        for (let tx = -headR * 0.32; tx <= headR * 0.24; tx += toothW * 1.35) {
+            ctx.fillRect(tx, headR * 0.36, toothW, headR * 0.14);
+            ctx.fillRect(tx + 2 * proj.scale, headR * 0.72, toothW, headR * 0.14);
+        }
+
+        // Blutrinnsal aus dem Mundwinkel
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(headR * 0.22, headR * 0.72, headR * 0.12, headR * 0.45);
+
+        // Gepanzerter Riot-Helm beim Brute (mit gesprungenem Visier)
+        if (zmb.type === 'brute') {
+            ctx.fillStyle = '#1f2937';
+            ctx.beginPath();
+            ctx.arc(0, -headR * 0.22, headR * 1.12, Math.PI, 0);
+            ctx.fill();
+
+            // Gesplittertes Plexiglas-Visier
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(-headR * 0.95, -headR * 0.35, headR * 1.9, headR * 0.55);
+            ctx.strokeRect(-headR * 0.95, -headR * 0.35, headR * 1.9, headR * 0.55);
+        }
+
+        ctx.restore();
+    } else {
+        // Blutfontäne am Halsstumpf bei Headshot-Kill
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.arc(0, -h * 0.77, w * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Lebensbalken bei angeschlagenen Zombies
+    if (!zmb.dead && zmb.hp < zmb.maxHp) {
+        const barW = w * 0.72;
+        const barH = Math.max(4, 5 * proj.scale);
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(-barW / 2, -h - 16 * proj.scale, barW, barH);
+        ctx.fillStyle = '#ff4757';
+        ctx.fillRect(-barW / 2, -h - 16 * proj.scale, barW * (zmb.hp / zmb.maxHp), barH);
+    }
+
+    ctx.restore();
+}
+
+function drawEjectedShells() {
+    ejectedShells.forEach(s => {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.rot);
+        ctx.fillStyle = '#ff4757';
+        ctx.fillRect(-4, -10, 8, 15);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(-4, 5, 8, 5);
+        ctx.restore();
+    });
+}
+
+/**
+ * Detaillierte First-Person 12-Gauge Tactical Pump-Action Shotgun
+ */
+function drawDetailedPumpgun() {
+    ctx.save();
+
+    const aimOffsetX = (crosshair.x - width * 0.5) * 0.15;
+    const aimOffsetY = (crosshair.y - height * 0.5) * 0.06;
+    const swayX = Math.sin(player.swayPhase) * 7 + aimOffsetX;
+    const swayY = Math.abs(Math.cos(player.swayPhase)) * 5 + aimOffsetY;
+
+    const kickY = player.recoil * 36;
+    const kickRot = player.recoil * 0.15;
+    const pumpTilt = player.pumpSlide * -0.10;
+    const reloadTilt = player.isReloading ? -0.36 : 0;
+
+    const baseX = width * 0.63 + swayX;
+    const baseY = height + 24 + swayY + kickY;
+
+    ctx.translate(baseX, baseY);
+    ctx.rotate(-0.22 + kickRot + pumpTilt + reloadTilt);
+
+    const gunScale = Math.max(0.88, Math.min(1.38, width / 400));
+    ctx.scale(gunScale, gunScale);
+
+    // 1. Mündungsfeuer-Stern
+    if (player.muzzleFlash > 0) {
+        ctx.save();
+        ctx.translate(-32, -242);
+        ctx.fillStyle = `rgba(255, 140, 0, ${player.muzzleFlash * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 58 * player.muzzleFlash, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff200';
+        ctx.beginPath();
+        for (let i = 0; i < 12; i++) {
+            const r = i % 2 === 0 ? 64 * player.muzzleFlash : 20 * player.muzzleFlash;
+            const a = (i / 12) * Math.PI * 2 + animTime * 22;
+            if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+            else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 2. Unteres Röhrenmagazin
+    const magGrad = ctx.createLinearGradient(-22, 0, -6, 0);
+    magGrad.addColorStop(0, '#2d3436');
+    magGrad.addColorStop(0.45, '#7f8fa6');
+    magGrad.addColorStop(1, '#1e272e');
+    ctx.fillStyle = magGrad;
+    ctx.beginPath();
+    ctx.roundRect(-21, -220, 15, 145, 3);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e272e';
+    ctx.fillRect(-22, -223, 17, 6);
+
+    // 3. Hauptlauf
+    const barrelGrad = ctx.createLinearGradient(-43, 0, -21, 0);
+    barrelGrad.addColorStop(0, '#1e272e');
+    barrelGrad.addColorStop(0.35, '#636e72');
+    barrelGrad.addColorStop(0.7, '#2f3640');
+    barrelGrad.addColorStop(1, '#192a56');
+    ctx.fillStyle = barrelGrad;
+    ctx.beginPath();
+    ctx.roundRect(-42, -238, 21, 165, 4);
+    ctx.fill();
+
+    // 4. Ventilierter Hitzeschild mit Kühlbohrungen
+    ctx.fillStyle = '#2f3542';
+    ctx.strokeStyle = '#14171d';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-44, -218, 25, 118, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0c0e12';
+    for (let hy = -208; hy <= -114; hy += 12) {
+        ctx.beginPath();
+        ctx.arc(-36, hy, 2.3, 0, Math.PI * 2);
+        ctx.arc(-27, hy, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Laufschelle & rotes Leuchtkorn
+    ctx.fillStyle = '#1e272e';
+    ctx.fillRect(-44, -222, 39, 7);
+    ctx.fillRect(-35, -244, 7, 8);
+    ctx.fillStyle = '#ff4757';
+    ctx.shadowColor = '#ff4757';
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.arc(-31.5, -243, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // 5. Beweglicher Vorderschaft & Repetier-Hand
+    const slideOffset = player.pumpSlide * 44;
+    const forendY = -172 + slideOffset;
+
+    if (player.pumpSlide > 0.05) {
+        ctx.fillStyle = '#b2bec3';
+        ctx.fillRect(-20, -175, 4, slideOffset + 10);
+    }
+
+    const forendGrad = ctx.createLinearGradient(-49, 0, -3, 0);
+    forendGrad.addColorStop(0, '#3d230a');
+    forendGrad.addColorStop(0.4, '#8c5319');
+    forendGrad.addColorStop(0.8, '#5e360e');
+    forendGrad.addColorStop(1, '#2c1806');
+    ctx.fillStyle = forendGrad;
+    ctx.strokeStyle = '#1a0e03';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-48, forendY, 44, 66, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#241304';
+    ctx.lineWidth = 2.2;
+    for (let r = 0; r < 5; r++) {
+        const ry = forendY + 11 + r * 11;
+        ctx.beginPath();
+        ctx.moveTo(-45, ry);
+        ctx.lineTo(-7, ry);
+        ctx.stroke();
+    }
+
+    // Taktischer Handschuh am Vorderschaft
+    ctx.fillStyle = '#2f3640';
+    ctx.strokeStyle = '#191d24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-53, forendY + 12, 16, 44, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#57606f';
+    ctx.lineWidth = 1.5;
+    for (let f = 0; f < 3; f++) {
+        const fy = forendY + 22 + f * 10;
+        ctx.beginPath();
+        ctx.moveTo(-51, fy);
+        ctx.lineTo(-39, fy);
+        ctx.stroke();
+    }
+
+    // 6. Systemkasten mit Ghost-Ring-Visier & Auswurffenster
+    const recGrad = ctx.createLinearGradient(-46, 0, 8, 0);
+    recGrad.addColorStop(0, '#1e272e');
+    recGrad.addColorStop(0.45, '#3d4454');
+    recGrad.addColorStop(1, '#141820');
+    ctx.fillStyle = recGrad;
+    ctx.strokeStyle = '#0d1015';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-46, -86, 52, 98, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#636e72';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(-31, -86, 8, Math.PI, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = '#0b0d12';
+    ctx.beginPath();
+    ctx.roundRect(-14, -72, 16, 34, 4);
+    ctx.fill();
+
+    if (player.pumpSlide > 0.25 && player.ammo > 0) {
+        ctx.fillStyle = '#ff4757';
+        ctx.fillRect(-12, -66, 12, 18);
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(-12, -48, 12, 6);
+    } else {
+        const boltY = -70 + player.pumpSlide * 24;
+        ctx.fillStyle = '#b2bec3';
+        ctx.fillRect(-12, boltY, 12, 28);
+    }
+
+    ctx.strokeStyle = '#2f3542';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(-6, -12, 12, -Math.PI * 0.4, Math.PI * 0.5);
+    ctx.stroke();
+
+    if (player.isReloading) {
+        ctx.save();
+        ctx.rotate(0.36);
+        ctx.font = '700 16px "Black Ops One", sans-serif';
+        ctx.fillStyle = '#ffa502';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3;
+        ctx.strokeText('PATRONE REIN...', -62, -120);
+        ctx.fillText('PATRONE REIN...', -62, -120);
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+function drawCrosshair() {
+    const cx = crosshair.x;
+    const cy = crosshair.y;
+    const r = crosshair.spread;
+
+    ctx.save();
+    ctx.strokeStyle = player.ammo > 0 ? '#ff4757' : '#ffa502';
+    ctx.lineWidth = 2.5;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx - r - 8, cy);
+    ctx.lineTo(cx - r + 4, cy);
+    ctx.moveTo(cx + r - 4, cy);
+    ctx.lineTo(cx + r + 8, cy);
+    ctx.moveTo(cx, cy - r - 8);
+    ctx.lineTo(cx, cy - r + 4);
+    ctx.moveTo(cx, cy + r - 4);
+    ctx.lineTo(cx, cy + r + 8);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// ============================================================================
+// 10. HAUPT-LOOP STARTEN
+// ============================================================================
+function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    resizeCanvas();
+    updateAmmoHUD();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
